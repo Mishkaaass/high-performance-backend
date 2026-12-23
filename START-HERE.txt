@@ -1,0 +1,30 @@
+PERFLAB / HIGH-PERFORMANCE BACKEND
+Developed by Moshe Bogo
+
+This is the first engineering candidate. The Go-only core and actual HTTP
+benchmarks have been verified. Full PostgreSQL / Redis / gRPC runtime, k6,
+image security and browser acceptance are pending. No GitHub repository has
+yet been created by this kit. No paid cloud resource is created.
+
+1. Extract into a NEW folder (not inside another Git checkout).
+2. Read README.md and docs/RELEASE.md.
+3. Native offline exploration (no Docker or module downloads needed):
+     go test -race ./...
+     go run ./cmd/demo
+   Open http://127.0.0.1:18085/ and click Run comparison. Ctrl+C stops it.
+4. Real stack (requires already-authorized local Docker and internet):
+     python3 scripts/lab.py up
+     python3 scripts/lab.py verify
+   Stop only the lab: python3 scripts/lab.py stop
+5. First private GitHub candidate, only after reviewing the source and
+   GitHub Actions minutes/plan limits, using your authorized gh CLI:
+     python3 scripts/publish.py
+     python3 scripts/publish.py --apply --prepare-lock
+   The second command resolves a dependency lock via Docker if missing,
+   commits the reviewed kit files, creates only Mishkaaass/high-performance-backend
+   privately, and pushes main. It never force-pushes or edits existing repos.
+   If any step fails, stop and inspect the error. Do not rerun over an existing
+   checkout or delete anything. Complete the release gates before making public.
+
+No changes to Wi-Fi, system packages, Docker permissions, global Git config,
+other projects, cloud infrastructure or existing repositories.

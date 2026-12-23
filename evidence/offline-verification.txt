@@ -1,0 +1,11 @@
+go version go1.23.2 linux/amd64
+?   	github.com/Mishkaaass/high-performance-backend/cmd/bench	[no test files]
+?   	github.com/Mishkaaass/high-performance-backend/cmd/demo	[no test files]
+ok  	github.com/Mishkaaass/high-performance-backend/catalog	3.055s
+ok  	github.com/Mishkaaass/high-performance-backend/webui	2.839s
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.002s
+
+OK
+PASS: offline source and syntax verification

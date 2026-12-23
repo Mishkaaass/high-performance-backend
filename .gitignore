@@ -1,0 +1,11 @@
+.lab/
+/bin/
+*.pprof
+*.prof
+*.test
+__pycache__/
+stack/gen/
+.env
+.env.*
+!*.example
+.DS_Store

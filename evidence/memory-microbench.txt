@@ -1,0 +1,12 @@
+goos: linux
+goarch: amd64
+pkg: github.com/Mishkaaass/high-performance-backend/catalog
+cpu: AMD EPYC 9V74 80-Core Processor
+BenchmarkMemoryLookup/scan-5         	    1045	    383123 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMemoryLookup/scan-5         	     896	    334881 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMemoryLookup/scan-5         	    1051	    341834 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMemoryLookup/index-5        	13605019	        28.29 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMemoryLookup/index-5        	13127172	        29.01 ns/op	       0 B/op	       0 allocs/op
+BenchmarkMemoryLookup/index-5        	10946944	        31.58 ns/op	       0 B/op	       0 allocs/op
+PASS
+ok  	github.com/Mishkaaass/high-performance-backend/catalog	2.643s

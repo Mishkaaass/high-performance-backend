@@ -1,0 +1,75 @@
+# Local, synthetic lab only. Always invoke through scripts/lab.py.
+services:
+  db:
+    image: ${LAB_PROJECT:?Run scripts/lab.py prepare}-postgres:local
+    build: {context: ., dockerfile: Dockerfile.postgres}
+    pull_policy: never
+    environment:
+      POSTGRES_DB: perflab
+      POSTGRES_USER: lab_admin
+      POSTGRES_PASSWORD: ${LAB_DB_PASSWORD:?Run scripts/lab.py prepare}
+      LAB_APP_PASSWORD: ${LAB_APP_PASSWORD:?Run scripts/lab.py prepare}
+    volumes:
+      - pg_data:/var/lib/postgresql
+    networks: [storage]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U lab_admin -d perflab']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    mem_limit: 512m
+    pids_limit: 128
+    security_opt: [no-new-privileges:true]
+  redis:
+    image: ${LAB_PROJECT:?Run scripts/lab.py prepare}-redis:local
+    build: {context: ., dockerfile: Dockerfile.redis}
+    pull_policy: never
+    command: [--aclfile, /run/perflab/redis.acl, --save, '', --appendonly, 'no', --maxmemory, 64mb, --maxmemory-policy, allkeys-lru]
+    environment:
+      REDISCLI_AUTH: ${LAB_REDIS_PASSWORD:?Run scripts/lab.py prepare}
+    volumes:
+      - ./.lab/redis.acl:/run/perflab/redis.acl:ro
+    networks: [storage]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 2s
+      retries: 30
+    mem_limit: 160m
+    pids_limit: 64
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    user: '999:999'
+    read_only: true
+    tmpfs: ['/data:size=16m,mode=1777']
+  backend:
+    build: {context: ., target: runtime}
+    image: ${LAB_PROJECT:?Run scripts/lab.py prepare}-backend:local
+    pull_policy: never
+    environment:
+      LAB_APP_PASSWORD: ${LAB_APP_PASSWORD:?Run scripts/lab.py prepare}
+      LAB_REDIS_PASSWORD: ${LAB_REDIS_PASSWORD:?Run scripts/lab.py prepare}
+      LAB_RATE: ${LAB_RATE:-2000}
+      LAB_PROFILE: ${LAB_PROFILE:-0}
+    networks: [edge, storage]
+    ports: ['127.0.0.1:18085:8080', '127.0.0.1:15051:9090']
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, /backend, health]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    user: '10001:10001'
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    read_only: true
+    mem_limit: 256m
+    pids_limit: 128
+    init: true
+networks:
+  edge: {}
+  storage: {internal: true}
+volumes:
+  pg_data: {}

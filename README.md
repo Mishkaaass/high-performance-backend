@@ -1,0 +1,251 @@
+<div align="center">
+
+# PerfLab — High-Performance Backend
+
+### Same request. Different execution path.
+
+**A hands-on backend engineering laboratory for measuring, explaining and improving performance without sacrificing correctness.**
+
+![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=flat-square&logo=redis&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![gRPC](https://img.shields.io/badge/gRPC-007A78?style=flat-square)
+![k6](https://img.shields.io/badge/k6-7D64FF?style=flat-square&logo=k6&logoColor=white)
+![Profiling](https://img.shields.io/badge/Profiling-pprof-2756A3?style=flat-square)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-14775F?style=flat-square)](LICENSE)
+![Status](https://img.shields.io/badge/Status-Engineering%20candidate-D97706?style=flat-square)
+
+[Quick start](#quick-start) · [Workshop](#the-operator-workshop) · [Measured evidence](#measured-evidence) · [Architecture](#architecture) · [Release gates](docs/RELEASE.md)
+
+*Developed by Moshe Bogo*
+
+</div>
+
+---
+
+## What problem does it solve?
+
+Imagine an inventory and pricing service for a growing marketplace. Thousands of requests repeatedly read popular products. A full scan wastes work, database connections become scarce, cache misses arrive together and indiscriminately accepting more concurrent requests increases tail latency.
+
+PerfLab implements one **read-only catalog quote contract** over 100,000 deterministic products. It makes the underlying execution paths visible: same SKU, quantity, price and stock decision; different resource consumption. It is a real software engineering exercise, not a mock dashboard and not a claim that a cache always wins.
+
+| Path | Real PostgreSQL / Redis stack | Offline Go teaching mode |
+|---|---|---|
+| Baseline | Non-indexed `lower(sku)` predicate | Linear scan |
+| Indexed | Exact normalized SKU and primary-key index | Direct map lookup |
+| Cached | Redis cache-aside, TTL, coalesced misses, indexed fallback | Bounded in-memory cache |
+
+**Scope:** synthetic immutable catalog, no purchases, payments, customer records, cloud deployment or public exposure. The offline path runs without Docker and does **not** emulate PostgreSQL/Redis. The full-stack candidate uses actual PostgreSQL, Redis and protobuf gRPC. Those integration components have not yet been executed in the authoring environment. See [release status](docs/RELEASE.md).
+
+## Quick start
+
+Choose one path. Both bind the browser service to **127.0.0.1:18085**. Stop the first before starting the other. Use an approved disposable development machine. No cloud account, API key or paid infrastructure is needed. Initial full-stack build needs outbound access to official image registries, module proxy and package repositories. Do not change corporate networking or system configuration to force a download.
+
+| Operating system | Go-only teaching mode | Full stack |
+|---|---|---|
+| Linux | Go 1.23+ (prefer supported Go 1.27.5) | Python 3.11+, authorized Docker Engine with Compose v2 |
+| macOS | Native Go on Intel / Apple silicon | Docker Desktop with Linux containers |
+| Windows | Native Go / PowerShell | Docker Desktop with Linux containers or Ubuntu WSL 2 |
+
+<details open>
+<summary><strong>Start in under a minute — native Go-only path</strong></summary>
+
+From the extracted project or a reviewed checkout:
+
+```bash
+go test -race ./...
+go run ./cmd/demo
+```
+
+The command uses only Go's standard library and the repository's embedded UI. It needs no third-party Go modules. If the installed Go version is unsupported by the race detector on your architecture, run `go test ./...` and use the Linux reference workflow for race acceptance. Browse to **http://127.0.0.1:18085/**. Stop the server with Ctrl+C.
+
+</details>
+
+<details>
+<summary><strong>Linux — full PostgreSQL / Redis / gRPC candidate</strong></summary>
+
+Use a trusted local Docker installation already authorized for your account. No automatic `sudo`, global package install, firewall change, group change or Docker daemon reconfiguration is performed.
+
+```bash
+python3 scripts/lab.py up
+python3 scripts/lab.py verify
+```
+
+Open **http://127.0.0.1:18085/**. The launcher creates a project-specific `.lab/` directory, independent local credentials, three locally built images and a named database volume. `verify` requires real SQL plans, exactly 100,000 rows, restricted database permissions, Redis hits, quote parity and real gRPC calls.
+
+</details>
+
+<details>
+<summary><strong>macOS — Docker Desktop</strong></summary>
+
+Install Docker Desktop and Python 3.11+ through approved sources; start Docker Desktop. In Terminal, from the project:
+
+```bash
+python3 scripts/lab.py up
+python3 scripts/lab.py verify
+```
+
+The native memory path runs on macOS with Go installed. The full stack uses Linux containers. Apple silicon and Intel integration acceptance are still pending; the hosted reference is Linux x86-64. Do not force an unreviewed architecture or change an existing Docker context.
+
+</details>
+
+<details>
+<summary><strong>Windows — PowerShell / Docker Desktop</strong></summary>
+
+Start Docker Desktop in Linux-container mode and install Python 3.11+ through approved sources. In PowerShell, from the project:
+
+```powershell
+py -3 scripts/lab.py up
+py -3 scripts/lab.py verify
+```
+
+The same launcher can be used with `python3` in Ubuntu WSL 2 when Docker Desktop integration is already configured. The Go-only path uses the same `go run` command in PowerShell. Native Windows full-stack acceptance has not been performed; do not claim it from Linux CI.
+
+</details>
+
+### Explore, stop and resume
+
+```bash
+python3 scripts/lab.py status
+python3 scripts/lab.py explain
+python3 scripts/lab.py stop
+python3 scripts/lab.py start
+```
+
+`stop` targets only the checkout-owned Compose project and preserves the PostgreSQL volume. `start` checks the last recorded image identities and does not rebuild or pull. `up` explicitly builds new candidates before starting. No command deletes named volumes or prunes Docker. Credentials and profiles stay in ignored `.lab/`. The UI never starts, stops or executes arbitrary system commands.
+
+For the stricter **scan-before-start** path with a trusted local Trivy CLI:
+
+```bash
+python3 scripts/lab.py build --scan
+python3 scripts/lab.py start --require-scan
+python3 scripts/lab.py verify
+```
+
+A failed scan blocks this path. The default `up` is a development candidate run, **not security-cleared publication**. CI scans every exact runtime image and fails on all critical and fixable high vulnerabilities before acceptance.
+
+## The operator workshop
+
+The browser's **Run comparison** button runs a real, bounded HTTP workload. Choose a request count and concurrent client count, inspect p50/p95/p99, successful throughput, rejected requests, store reads and cache activity. It does not contact any external target. The displayed backend label identifies whether you're operating the real stack or the offline mode.
+
+| Experiment | What to predict | What proves it |
+|---|---|---|
+| 01. Query shape | A function on the key prevents use of the ordinary index | Actual `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` plan and matching quote |
+| 02. Warm cache | Repeated reads avoid PostgreSQL | Cache hits and fewer store reads, not just elapsed time |
+| 03. Stampede | Concurrent cold requests should share the fill | Coalesced counter and one store lookup in the controlled concurrency test |
+| 04. Capacity | High offered load can increase errors, not goodput | Actual 429/503 and dropped-iteration counts |
+| 05. Cache outage | Cache errors should not create unbounded backend work | Correct quote through bounded indexed fallback |
+| 06. Profiles | A bottleneck should be visible in measured CPU/heap work | Actual pprof samples and before/after distributions |
+| 07. Protocol | HTTP and gRPC must return the same business result | Typed protobuf contract and transport parity test |
+
+Read the [full engineering workshop](docs/WORKSHOP.md), [performance methodology](docs/PERFORMANCE.md) and [Hebrew learning guide](docs/LEARN-HE.md).
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Browser workshop / Go benchmark / k6] --> H[HTTP API]
+    U --> G[gRPC protobuf API]
+    H --> A[Shared admission and deadline]
+    G --> A
+    A --> S[Quote service]
+    S --> B[Baseline predicate]
+    S --> I[Indexed predicate]
+    S --> C[Cache-aside / coalescing]
+    C --> R[(Redis TTL cache)]
+    C --> I
+    B --> P[(PostgreSQL catalog)]
+    I --> P
+    S --> M[Bounded counters / latency histogram]
+    M --> H
+    S -. opt-in .-> X[Private loopback pprof]
+```
+
+- **Go:** request contexts, bounded admission, goroutine coordination and shared domain contract.
+- **PostgreSQL:** one immutable dataset, parameterized SQL, a restricted read-only application role, real index and query plan.
+- **Redis:** cache-aside, finite memory, TTL and bounded failure fallback. Cache values are never the authority for writes.
+- **gRPC:** generated protobuf client/server from the checked-in contract; exactly the same service as HTTP.
+- **k6:** fixed local targets, deterministic work, constant-arrival-rate scenarios, checks and explicit dropped-iteration thresholds.
+- **pprof:** opt-in, container-loopback-only profiling listener. Never mounted on the application port.
+
+[Architecture and source map](docs/ARCHITECTURE.md) · [Security boundaries](docs/SECURITY.md)
+
+## Measured evidence
+
+**Actual authoring-environment results, explicitly memory mode only.** This is not PostgreSQL, Redis, a production capacity rating or proof of cloud performance. Three short closed-loop rounds, 600 offered requests per mode per round, 8 clients, 5 visible CPUs, Go 1.23.2. Server configured with an intentionally high rate budget for the benchmark; order rotated between rounds. These are medians of per-round metrics, not percentiles pooled across all samples.
+
+| Path | Median of round p95 | Median successful req/s | Successful / offered | Store reads |
+|---|---:|---:|---:|---:|
+| Baseline (scan) | 2.88 ms | 5,671 | 1,800 / 1,800 | 1,800 |
+| Indexed (map) | 0.54 ms | 25,617 | 1,800 / 1,800 | 1,800 |
+| Cached (memory) | 0.56 ms | 25,254 | 1,800 / 1,800 | 104 |
+
+The map path was slightly faster than the memory cache at this small workload; **a cache is not automatically faster**. The cached path nevertheless avoided 1,696 store reads over the measured rounds. The separate fixed-rate test recorded scheduler/worker drops instead of silently discarding them. Raw evidence: [closed-loop JSON](evidence/memory-http-closed-loop.json), [fixed-rate JSON](evidence/memory-http-fixed-rate.json), [microbenchmarks](evidence/memory-microbench.txt), [CPU profile summary](evidence/memory-profile-top.txt).
+
+### Reproduce a controlled comparison
+
+With one local backend running, open a second terminal. Use an independent load-generator machine only after designing a separately authorized environment; this kit deliberately accepts loopback targets only.
+
+```bash
+go run ./cmd/bench -n 600 -workers 8 -rps 200 -repeats 3
+```
+
+The CLI rotates mode order, verifies every business response, records p50/p95/p99 of successful calls, successful throughput, dropped offers and server-counter deltas. Default exits nonzero if any offered request fails or is dropped. Use `-allow-errors` only for an explicitly designed overload experiment; reports still retain all failures. Use `-out NEW_FILE.json` to retain evidence without overwriting a prior result.
+
+To explore a closed-loop maximum under this client count, use `-rps 0`. Do not compare a closed-loop peak with a fixed-arrival-rate result as though they measure the same thing. A stable capacity claim requires longer, repeated runs, identical conditions and real runtime evidence.
+
+### k6
+
+Install k6 from a trusted official source. No cloud k6 service is required. Run from the repository root; all scripts use the fixed local ports:
+
+```bash
+k6 run -e MODE=baseline -e RATE=100 load/http.js
+k6 run -e MODE=indexed -e RATE=100 load/http.js
+k6 run -e MODE=cached -e RATE=100 load/http.js
+k6 run -e MODE=cached -e RATE=100 load/grpc.js
+```
+
+The gRPC script requires the full stack. Repeat with identical rate and duration, rotate order, retain raw summaries and note cold/warm conditions. Client scheduling errors are failures, not hidden throughput.
+
+### Profile under load
+
+Full stack: explicitly start the profiler **inside the backend container only**:
+
+```bash
+python3 scripts/lab.py start --profile
+```
+
+In one terminal run the bounded benchmark; in another:
+
+```bash
+python3 scripts/lab.py profile cpu --seconds 15
+python3 scripts/lab.py profile heap
+```
+
+The launcher saves profiles to new `.lab/*.pprof` files. Use `go tool pprof -top PATH_TO_PROFILE` locally; a graph view may need Graphviz. In native mode, start `go run ./cmd/demo -profile` and use `go tool pprof http://127.0.0.1:6060/debug/pprof/profile?seconds=15` while loading the service. Never expose profiling ports or publish raw profiles without reviewing their contents.
+
+## Verification and release policy
+
+The repository is a **private-release candidate kit** until the real integration, browser, dependency-lock and image security gates pass on the exact revision. The root Go tests and real loopback memory measurements ran during authoring. Networked module resolution, Docker runtime, gRPC/Redis/PostgreSQL acceptance, k6 and visual browser acceptance are not yet verified. Do not rewrite this status as production-ready until the evidence exists.
+
+```bash
+go test -race -shuffle=on -count=3 ./...
+go vet ./...
+python3 -m unittest discover -s scripts -p 'test_*.py'
+```
+
+The checked-in GitHub Actions workflow runs formatting, race/contract tests, Go checksum and vulnerability checks, secret/configuration scans, exact-image scans, real-stack integration, a correctness benchmark, browser acceptance, real k6 HTTP/gRPC scenarios, a cache outage drill and profiling. The candidate's dependency lock must be generated and reviewed first:
+
+```bash
+python3 scripts/lab.py lock
+```
+
+Review `.lab/locks-*/go.mod` and `go.sum`. For a new checkout, explicitly adopt the first resolved checksum lock with `python3 scripts/lab.py lock --accept-lock`. This never replaces an existing `go.sum`. Candidate package/registry versions were selected from published releases; Redis's base digest still requires independent resolution and locking before a stable release.
+
+[Release checklist and protected-branch gates](docs/RELEASE.md) · [Security policy](docs/SECURITY.md) · [Evidence limitations](evidence/README.md)
+
+## License
+
+MIT — see [LICENSE](LICENSE). Third-party dependencies and container bases retain their respective licenses.

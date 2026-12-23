@@ -1,0 +1,9 @@
+.git
+.lab
+.env
+.env.*
+evidence
+**/__pycache__
+**/*.pprof
+stack/gen
+bin

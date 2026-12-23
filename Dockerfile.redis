@@ -1,0 +1,11 @@
+# Candidate version tag; resolve and lock its official digest during release review.
+FROM redis:8.12.2-alpine AS patched
+USER root
+RUN apk upgrade --no-cache && redis-server --version
+FROM scratch
+COPY --from=patched / /
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+WORKDIR /data
+USER 999:999
+EXPOSE 6379
+ENTRYPOINT ["redis-server"]

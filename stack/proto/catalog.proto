@@ -1,0 +1,7 @@
+syntax = "proto3";
+package perflab.v1;
+option go_package = "github.com/Mishkaaass/high-performance-backend/stack/gen/catalogpb";
+service Catalog { rpc GetQuote(QuoteRequest) returns (QuoteResponse); }
+message QuoteRequest { string sku = 1; int32 quantity = 2; string mode = 3; }
+message Product { string sku = 1; string name = 2; int64 price_cents = 3; int32 available = 4; }
+message QuoteResponse { Product product = 1; int32 quantity = 2; int64 total_cents = 3; bool can_fulfill = 4; string source = 5; }
