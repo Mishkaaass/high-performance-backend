@@ -105,6 +105,17 @@ The same launcher can be used with `python3` in Ubuntu WSL 2 when Docker Desktop
 
 </details>
 
+### Docker address pool exhausted (Linux)
+
+If Docker reports that all predefined address pools have been subnetted, choose two small, approved, unused private IPv4 networks. Example only (do not reuse these addresses blindly):
+
+```bash
+python3 scripts/lab.py network --edge-subnet 192.168.112.0/28 --storage-subnet 192.168.112.16/28
+python3 scripts/lab.py start
+```
+
+The launcher checks existing Docker allocations and local IPv4 route tables before saving a restricted IPAM-only override under the ignored `.lab/` directory. It refuses existing lab containers/networks and overlapping ranges. The storage network remains internal; published ports remain loopback-only. Default startup still uses Docker's automatic pools. This is not a corporate network discovery tool: obtain approval for addresses reachable through VPNs or upstream routers, and recheck when moving the lab. No existing network, daemon configuration, VPN, Wi-Fi or volume is removed or reconfigured. Use `up` instead of `start` if candidate images have not already been built.
+
 ### Explore, stop and resume
 
 ```bash
@@ -242,7 +253,7 @@ The checked-in GitHub Actions workflow runs formatting, race/contract tests, Go 
 python3 scripts/lab.py lock
 ```
 
-Review `.lab/locks-*/go.mod` and `go.sum`. For a new checkout, explicitly adopt the first resolved checksum lock with `python3 scripts/lab.py lock --accept-lock`. This never replaces an existing `go.sum`. Candidate package/registry versions were selected from published releases; Redis's base digest still requires independent resolution and locking before a stable release.
+Review `.lab/locks-*/go.mod` and `go.sum`. For a new checkout, explicitly adopt the first resolved checksum lock with `python3 scripts/lab.py lock --accept-lock`. This never replaces an existing `go.sum`. Candidate package/registry versions were selected from published releases; the Redis base is pinned to the digest observed in the local Linux build. Independent exact-image security and architecture acceptance remain required.
 
 [Release checklist and protected-branch gates](docs/RELEASE.md) · [Security policy](docs/SECURITY.md) · [Evidence limitations](evidence/README.md)
 

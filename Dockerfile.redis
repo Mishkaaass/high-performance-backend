@@ -1,5 +1,5 @@
-# Candidate version tag; resolve and lock its official digest during release review.
-FROM redis:8.12.2-alpine AS patched
+# Digest observed resolving the official Redis tag in the local Linux build; re-scan exact image in CI.
+FROM redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2 AS patched
 USER root
 RUN apk upgrade --no-cache && redis-server --version
 FROM scratch
