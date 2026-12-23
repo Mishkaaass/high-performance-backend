@@ -53,6 +53,10 @@ jobs:
           docker build --target dependency-audit .
   security:
     name: Secret and configuration security
+    # The scanner reads PR commit metadata in private repositories. No write access.
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
