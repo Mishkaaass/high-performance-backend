@@ -37,7 +37,7 @@ PerfLab implements one **read-only catalog quote contract** over 100,000 determi
 | Indexed | Exact normalized SKU and primary-key index | Direct map lookup |
 | Cached | Redis cache-aside, TTL, coalesced misses, indexed fallback | Bounded in-memory cache |
 
-**Scope:** synthetic immutable catalog, no purchases, payments, customer records, cloud deployment or public exposure. The offline path runs without Docker and does **not** emulate PostgreSQL/Redis. The full-stack candidate uses actual PostgreSQL, Redis and protobuf gRPC. Those integration components have not yet been executed in the authoring environment. See [release status](docs/RELEASE.md).
+**Scope:** synthetic immutable catalog, no purchases, payments, customer records, cloud deployment or public exposure. The offline path runs without Docker and does **not** emulate PostgreSQL/Redis. The full-stack candidate uses actual PostgreSQL, Redis and protobuf gRPC. The full stack has passed local Linux amd64 verification and hosted acceptance on the reviewed code revision listed below. See [release status](docs/RELEASE.md).
 
 ## Quick start
 
@@ -185,6 +185,26 @@ flowchart LR
 
 ## Measured evidence
 
+### PostgreSQL + Redis — fixed offered rate
+
+**Local Linux amd64 reference, 24 December 2026.** 100,000 products; 600 requests per path per round, 3 rounds with rotated mode order, 8 clients, 100 offered requests/s, Go 1.26.8 load generator, 8 visible logical CPUs. Latency and goodput values are medians of per-round values (not pooled quantiles). Counts sum across rounds.
+
+| Path | p50 | p95 | p99 | Successful req/s | Successful / offered | Store reads | Cache hits |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | 19.052 ms | 30.481 ms | 35.088 ms | 99.892 | 1,800 / 1,800 | 1,800 | 0 |
+| Indexed | 0.880 ms | 1.204 ms | 1.324 ms | 100.133 | 1,800 / 1,800 | 1,800 | 0 |
+| Cached | 0.808 ms | 1.121 ms | 1.308 ms | 100.134 | 1,800 / 1,800 | 104 | 1,696 |
+
+**27.2x lower p95 than the scan baseline · 94.22% fewer store reads than indexed · 5,400 / 5,400 correct responses, zero drops.** The indexed path alone reduced p95 by a factor of 25.3. The cache had 104 misses in round one and zero in rounds two and three: repeated deterministic hot keys were already warm, so the hit rate is workload-specific. In round one, cached p95 (1.759 ms) was higher than indexed p95 (1.204 ms). A cache does not always win.
+
+This is a short controlled, same-host latency comparison, not a peak throughput result, capacity rating, SLA or cloud benchmark. Raw numeric values reproduced from the operator's pasted JSON: [full-stack report](evidence/full-stack-http-fixed-rate-2026-12-24.json). [CPU profile comparison and limitations](evidence/full-stack-cpu-profile-2026-12-24.md).
+
+### Hosted acceptance
+
+[GitHub Actions run 51544543113](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113) passed all four gates at `c47e29c00570ad7fb0a704ebe40825e43b786a0a`, including actual PostgreSQL/Redis/gRPC, image and dependency security scans, desktop/mobile Chromium acceptance, k6 fixed-rate contracts, Redis outage recovery and CPU profile capture. [Measured evidence artifact](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113/artifacts/17751523846) (limited retention; repository access required). This is evidence for that exact code revision, not a substitute for reviewing and testing later revisions.
+
+### Earlier offline reference (memory only)
+
 **Actual authoring-environment results, explicitly memory mode only.** This is not PostgreSQL, Redis, a production capacity rating or proof of cloud performance. Three short closed-loop rounds, 600 offered requests per mode per round, 8 clients, 5 visible CPUs, Go 1.23.2. Server configured with an intentionally high rate budget for the benchmark; order rotated between rounds. These are medians of per-round metrics, not percentiles pooled across all samples.
 
 | Path | Median of round p95 | Median successful req/s | Successful / offered | Store reads |
@@ -239,7 +259,7 @@ The launcher saves profiles to new `.lab/*.pprof` files. Use `go tool pprof -top
 
 ## Verification and release policy
 
-The repository is a **private-release candidate kit** until the real integration, browser, dependency-lock and image security gates pass on the exact revision. The root Go tests and real loopback memory measurements ran during authoring. Networked module resolution, Docker runtime, gRPC/Redis/PostgreSQL acceptance, k6 and visual browser acceptance are not yet verified. Do not rewrite this status as production-ready until the evidence exists.
+The repository remains a **private engineering candidate**. All four hosted checks passed on the exact code revision linked above; the operator also reproduced real-stack correctness and performance locally. Protection, final publication review, cross-platform verification and stable-release evidence remain open. This local workshop is not production-ready infrastructure.
 
 ```bash
 go test -race -shuffle=on -count=3 ./...
@@ -247,13 +267,13 @@ go vet ./...
 python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
-The checked-in GitHub Actions workflow runs formatting, race/contract tests, Go checksum and vulnerability checks, secret/configuration scans, exact-image scans, real-stack integration, a correctness benchmark, browser acceptance, real k6 HTTP/gRPC scenarios, a cache outage drill and profiling. The candidate's dependency lock must be generated and reviewed first:
+The checked-in GitHub Actions workflow runs formatting, race/contract tests, Go checksum and vulnerability checks, secret/configuration scans, exact-image scans, real-stack integration, a correctness benchmark, browser acceptance, real k6 HTTP/gRPC scenarios, a cache outage drill and profiling. The reviewed dependency lock is now checked in. For an independent lock review:
 
 ```bash
 python3 scripts/lab.py lock
 ```
 
-Review `.lab/locks-*/go.mod` and `go.sum`. For a new checkout, explicitly adopt the first resolved checksum lock with `python3 scripts/lab.py lock --accept-lock`. This never replaces an existing `go.sum`. Candidate package/registry versions were selected from published releases; the Redis base is pinned to the digest observed in the local Linux build. Independent exact-image security and architecture acceptance remain required.
+Review `.lab/locks-*/go.mod` and `go.sum`. For a new checkout, explicitly adopt the first resolved checksum lock with `python3 scripts/lab.py lock --accept-lock`. This never replaces an existing `go.sum`. Candidate package/registry versions were selected from published releases; the Redis base is pinned to the digest observed in the local Linux build. The exact runtime images passed the referenced Linux hosted scan; new builds and other architectures still require acceptance.
 
 [Release checklist and protected-branch gates](docs/RELEASE.md) · [Security policy](docs/SECURITY.md) · [Evidence limitations](evidence/README.md)
 

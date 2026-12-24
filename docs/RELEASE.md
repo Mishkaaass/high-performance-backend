@@ -1,6 +1,8 @@
 # Release checklist — engineering candidate
 
-The initial kit is not a published GitHub repository and is not a stable release. Offline root Go code has been tested; real database/cache/gRPC, module resolution, Docker builds, security scans, k6 and browser acceptance need independent verification. The authoring container has no Docker and outbound module downloads failed. Browser navigation was blocked by administrator policy; no fabricated screenshot is included.
+The private candidate exists at `Mishkaaass/high-performance-backend`; it is not a stable release. On 24 December 2026, all four checks passed at PR #1 head `c47e29c00570ad7fb0a704ebe40825e43b786a0a` ([run 51544543113](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113)). Local Linux amd64 runtime, 5,400-request fixed-rate comparison and CPU profiling were also reported successful. See [evidence provenance](../evidence/README.md).
+
+The original authoring environment could not run Docker or browser acceptance; the later local and hosted environments supplied the missing runtime verification. The repository remains private; at this review GitHub returned HTTP 403 for repository rulesets because the current account plan does not support that feature for this private repository. No publication, paid upgrade, protection bypass or stable tag is authorized by the passing checks alone.
 
 ## First private candidate
 
@@ -17,8 +19,8 @@ The initial kit is not a published GitHub repository and is not a stable release
 
 ## Known open items
 
-- First full-stack compilation, checksum resolution and real PostgreSQL/Redis/gRPC acceptance on Linux amd64.
-- Current vulnerability and image scans; Redis official digest locking; verify transitive licenses and SBOM/provenance for release artifacts.
-- Real k6 fixed-rate results and profiling under workload, longer-run repeated measurement and resource evidence.
-- Actual browser desktop/mobile acceptance and screenshots; verify documented macOS/Windows paths on authorized machines.
+- Establish strict required-status branch protection without bypass; land the reviewed changes and verify the exact main revision. The private account-plan restriction is still open.
+- Independently review the hosted evidence artifact, current vulnerability scans and transitive licenses; attach verified SBOM/provenance to any release artifacts. Redis is now pinned to the observed base digest.
+- Extend the short fixed-rate and CPU profiling experiments to longer repeated runs, controlled cold/warm state and whole-stack resource evidence.
+- Inspect actual desktop/mobile screenshots and verify documented macOS/Windows paths on authorized machines.
 - Production-grade authentication, TLS, high availability, durable mutable inventory, distributed admission and capacity planning are outside this local lab's scope.

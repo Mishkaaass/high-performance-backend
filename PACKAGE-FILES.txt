@@ -25,6 +25,8 @@ docs/RELEASE.md
 docs/SECURITY.md
 docs/WORKSHOP.md
 evidence/README.md
+evidence/full-stack-cpu-profile-2026-12-24.md
+evidence/full-stack-http-fixed-rate-2026-12-24.json
 evidence/memory-http-closed-loop.json
 evidence/memory-http-fixed-rate.json
 evidence/memory-microbench.txt
