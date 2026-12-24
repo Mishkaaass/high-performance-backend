@@ -25,7 +25,7 @@ jobs:
           test -z "$(gofmt -l catalog webui cmd stack/cmd)"
           go vet ./...
           node --check webui/app.js
-          python3 -m py_compile scripts/lab.py scripts/publish.py
+          python3 -m py_compile scripts/lab.py scripts/publish.py scripts/release_evidence.py
           bash -n scripts/setup-trivy.sh
       - name: Race and contract tests
         run: |
@@ -73,7 +73,7 @@ jobs:
   integration:
     name: Real runtime and performance acceptance
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 50
     needs: [source, dependencies, security]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -109,6 +109,16 @@ jobs:
         run: python3 scripts/lab.py cache-drill
       - name: Capture isolated CPU profile
         run: python3 scripts/lab.py profile cpu --seconds 5
+      - name: Generate exact-image SBOMs and unsigned acceptance receipt
+        run: python3 scripts/release_evidence.py
+      - name: Upload release evidence for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: perflab-release-evidence
+          path: .lab/release-evidence/*.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload sanitized measured reports, not credentials or raw config
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

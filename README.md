@@ -284,6 +284,8 @@ The launcher saves profiles to new `.lab/*.pprof` files. Use `go tool pprof -top
 
 ## Verification and release policy
 
+The latest media-only candidate also passed all four checks ([run 51566734699](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51566734699)). The release-evidence workflow now includes CycloneDX inventories for all three exact local runtime images and an unsigned checkout/image receipt, after the existing security and behavior gates. Its new artifacts require review on the new revision. See [release evidence contract](docs/RELEASE.md#release-evidence-contract); no registry publication or signed attestation is implied.
+
 The repository remains a **private engineering candidate**. All four hosted checks passed on the exact code revision linked above; the operator also reproduced real-stack correctness and performance locally. Protection, final publication review, cross-platform verification and stable-release evidence remain open. This local workshop is not production-ready infrastructure.
 
 ```bash

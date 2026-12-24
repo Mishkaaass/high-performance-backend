@@ -53,8 +53,10 @@ load/http.js
 requirements-browser.txt
 scripts/lab.py
 scripts/publish.py
+scripts/release_evidence.py
 scripts/setup-trivy.sh
 scripts/test_lab.py
+scripts/test_release_evidence.py
 scripts/verify_browser.py
 stack/cmd/backend/adapters.go
 stack/cmd/backend/main.go
