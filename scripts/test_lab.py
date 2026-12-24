@@ -1,5 +1,6 @@
 """Offline launcher tests; never access Docker or real credentials."""
 import tempfile
+import json
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -29,6 +30,42 @@ class LauncherTests(unittest.TestCase):
     def test_remote_docker_refused(self):
         with patch('lab.shutil.which',return_value='/usr/bin/docker'),patch('lab.call',side_effect=AssertionError('must not call docker')):
             with self.assertRaises(RuntimeError):lab.docker_local({'DOCKER_HOST':'tcp://remote.example:2375'})
+    def test_network_override_validation(self):
+        value=lab.network_override('192.168.112.0/28','192.168.112.16/28')
+        self.assertEqual(value['networks']['storage']['ipam']['config'][0]['subnet'],'192.168.112.16/28')
+        for edge, storage in [('192.168.112.0/28','192.168.112.0/28'),
+                              ('8.8.8.0/24','192.168.112.16/28'),
+                              ('192.168.112.0/29','192.168.112.16/28'),
+                              ('fd00::/64','192.168.112.16/28')]:
+            with self.subTest(edge=edge,storage=storage), self.assertRaises((RuntimeError,ValueError)):
+                lab.network_override(edge,storage)
+    def test_network_override_rejects_extra_fields(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state=Path(temp)
+            value=lab.network_override('192.168.112.0/28','192.168.112.16/28')
+            with patch.object(lab,'STATE',state):
+                path=state/'networks.compose.json'
+                path.write_text(json.dumps(value))
+                self.assertIn(str(path),lab.compose_files())
+                value['services']={'backend':{'privileged':True}}
+                path.write_text(json.dumps(value))
+                with self.assertRaises(RuntimeError):lab.compose_files()
+    def test_network_preflight_checks_docker_and_host_routes(self):
+        with tempfile.TemporaryDirectory() as temp:
+            state=Path(temp)
+            calls=['', 'net1', json.dumps([{'Name':'existing','IPAM':{'Config':[{'Subnet':'192.168.112.0/28'}]}}]), '[]']
+            with patch.object(lab,'STATE',state),patch('lab.sys.platform','linux'),patch('lab.shutil.which',return_value='/usr/sbin/ip'),patch('lab.call',side_effect=calls):
+                with self.assertRaisesRegex(RuntimeError,'overlaps existing'):
+                    lab.configure_networks({},'192.168.112.0/28','192.168.112.16/28')
+                self.assertFalse((state/'networks.compose.json').exists())
+            calls=['', '', json.dumps([{'dst':'192.168.112.16/28'}])]
+            with patch.object(lab,'STATE',state),patch('lab.sys.platform','linux'),patch('lab.shutil.which',return_value='/usr/sbin/ip'),patch('lab.call',side_effect=calls):
+                with self.assertRaisesRegex(RuntimeError,'overlaps host route'):
+                    lab.configure_networks({},'192.168.112.0/28','192.168.112.16/28')
+                self.assertFalse((state/'networks.compose.json').exists())
+            with patch.object(lab,'STATE',state),patch('lab.sys.platform','linux'),patch('lab.shutil.which',return_value='/usr/sbin/ip'),patch('lab.call',side_effect=['','','[]']):
+                lab.configure_networks({},'192.168.112.0/28','192.168.112.16/28')
+                self.assertTrue((state/'networks.compose.json').is_file())
     def test_plan_traversal(self):
         self.assertEqual(list(lab.walk_plan({'Node Type':'Gather','Plans':[{'Node Type':'Seq Scan'}]})),['Gather','Seq Scan'])
 

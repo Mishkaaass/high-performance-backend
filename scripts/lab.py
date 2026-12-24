@@ -2,6 +2,7 @@
 """Project-owned, local-only lifecycle. No cloud, global Docker prune, or volume deletion."""
 import argparse
 import hashlib
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -101,8 +102,85 @@ def docker_local(env):
     call(['docker','compose','version'],env,timeout=20)
 
 
+def network_override(edge, storage):
+    """Accept only small, disjoint RFC1918 IPv4 subnets; never arbitrary Compose overrides."""
+    private = [ipaddress.ip_network(n) for n in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')]
+    subnets = [ipaddress.ip_network(n, strict=True) for n in (edge, storage)]
+    for subnet in subnets:
+        if subnet.version != 4 or not 24 <= subnet.prefixlen <= 28 or not any(
+                subnet.subnet_of(pool) for pool in private):
+            fail('Choose an RFC1918 IPv4 subnet with prefix /24 through /28.')
+    if subnets[0].overlaps(subnets[1]):
+        fail('Edge and storage subnets overlap.')
+    return {'networks': {name: {'ipam': {'config': [{'subnet': str(subnet)}]}}
+                         for name, subnet in zip(('edge', 'storage'), subnets)}}
+
+
+def compose_files():
+    files = ['-f', str(ROOT/'compose.yaml')]
+    path = STATE/'networks.compose.json'
+    checked_path(path)
+    if path.exists():
+        try:
+            value = json.loads(path.read_text())
+            networks = value['networks']
+            expected = network_override(*(networks[name]['ipam']['config'][0]['subnet']
+                                          for name in ('edge', 'storage')))
+            if value != expected:
+                fail('Unexpected network override fields.')
+        except (KeyError, TypeError, IndexError, ValueError) as exc:
+            raise RuntimeError('Invalid project network override.') from exc
+        files += ['-f', str(path)]
+    return files
+
+
+def compose_args():
+    return ['docker','compose','--project-directory',str(ROOT),'--env-file',str(ENVFILE),
+            '-p',PROJECT,*compose_files()]
+
+
 def compose(args, env, capture=False, timeout=1800):
-    return call(['docker','compose','--project-directory',str(ROOT),'--env-file',str(ENVFILE),'-p',PROJECT,'-f',str(ROOT/'compose.yaml'),*args],env,capture,timeout)
+    return call([*compose_args(),*args],env,capture,timeout)
+
+
+def configure_networks(env, edge, storage):
+    """First-time configuration only; inspect but never remove existing networks."""
+    if not edge or not storage:
+        fail('Specify both --edge-subnet and --storage-subnet.')
+    if not sys.platform.startswith('linux') or not shutil.which('ip'):
+        fail('Explicit subnet preflight currently requires Linux iproute2.')
+    value = network_override(edge, storage)
+    path = STATE/'networks.compose.json'
+    checked_path(path)
+    if path.exists():
+        if json.loads(path.read_text()) != value:
+            fail('This checkout already has network settings; use a fresh checkout to change them.')
+        compose_files()
+        print('Existing project network settings unchanged.')
+        return
+    if compose(['ps','-a','-q'],env,True,30).strip():
+        fail('Existing lab containers found; refusing to change their network configuration.')
+    requested = [ipaddress.ip_network(n) for n in (edge, storage)]
+    ids = call(['docker','network','ls','-q'],env,True,30).split()
+    networks = json.loads(call(['docker','network','inspect',*ids],env,True,30)) if ids else []
+    occupied = []
+    for net in networks:
+        if (net.get('Labels') or {}).get('com.docker.compose.project') == PROJECT:
+            fail('Existing lab network found; refusing to change its configuration.')
+        for item in net.get('IPAM',{}).get('Config') or []:
+            if item.get('Subnet'):
+                occupied.append((net['Name'], ipaddress.ip_network(item['Subnet'], strict=False)))
+    for route in json.loads(call(['ip','-j','-4','route','show','table','all'],env,True,20)):
+        dst = route.get('dst','default')
+        if dst != 'default':
+            occupied.append(('host route '+dst, ipaddress.ip_network(dst, strict=False)))
+    for subnet in requested:
+        for owner, existing in occupied:
+            if existing.version == 4 and subnet.overlaps(existing):
+                fail(f'{subnet} overlaps {owner} ({existing}); choose another subnet.')
+    write_new(path, json.dumps(value, indent=2)+'\n')
+    print('Configured only this lab:', edge, storage)
+    print('No Docker networks or host settings were changed; start the lab separately.')
 
 
 def json_get(path, timeout=5):
@@ -204,8 +282,10 @@ def verify(env):
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['prepare','lock','build','up','start','verify','status','stop','logs','explain','cache-drill','profile'])
+    p.add_argument('command',choices=['prepare','lock','build','up','start','verify','status','stop','logs','explain','cache-drill','profile','network'])
     p.add_argument('kind',nargs='?',choices=['cpu','heap','goroutine'])
+    p.add_argument('--edge-subnet',help='explicit private IPv4 subnet, /24 through /28')
+    p.add_argument('--storage-subnet',help='explicit private IPv4 subnet, /24 through /28')
     p.add_argument('--accept-lock',action='store_true',help='explicitly adopt first resolved stack Go lock; never replace an existing lock')
     p.add_argument('--scan',action='store_true',help='require local Trivy before recording built images')
     p.add_argument('--require-scan',action='store_true',help='start only images with recorded passing scans')
@@ -217,6 +297,8 @@ def main():
     prepare()
     if a.command=='prepare':print('Prepared project-owned state:',STATE);return
     env=env_for_docker(a.profile,a.rate);docker_local(env)
+    if a.command=='network':
+        configure_networks(env,a.edge_subnet,a.storage_subnet);return
     if a.command=='lock':
         dest=STATE/('locks-'+str(time.time_ns()));dest.mkdir(mode=0o700)
         call(['docker','build','--target','lockfiles','--output','type=local,dest='+str(dest),'.'],env)
@@ -264,7 +346,7 @@ def main():
         if not a.kind:fail('Select cpu, heap or goroutine')
         output=STATE/(f'{a.kind}-'+str(time.time_ns())+'.pprof')
         # Only owned local container; no public profiler listener.
-        args=['docker','compose','--project-directory',str(ROOT),'--env-file',str(ENVFILE),'-p',PROJECT,'-f',str(ROOT/'compose.yaml'),'exec','-T','backend','/backend','profile',a.kind,str(a.seconds)]
+        args=[*compose_args(),'exec','-T','backend','/backend','profile',a.kind,str(a.seconds)]
         with output.open('xb') as f:subprocess.run(args,cwd=ROOT,env=env,stdout=f,check=True,timeout=45)
         print('Profile:',output)
 

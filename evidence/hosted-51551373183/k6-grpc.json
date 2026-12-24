@@ -1,0 +1,79 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "gRPC OK": {
+                "name": "gRPC OK",
+                "path": "::gRPC OK",
+                "id": "1f1fbbf5b0d190b3afff107d135772f5",
+                "passes": 1501,
+                "fails": 0
+            },
+            "same contract": {
+                "name": "same contract",
+                "path": "::same contract",
+                "id": "04ebf660ab04a62cd47753598c323f75",
+                "passes": 1501,
+                "fails": 0
+            }
+        }
+    },
+    "metrics": {
+        "dropped_iterations": {
+            "rate": 0,
+            "count": 0,
+            "thresholds": {
+                "count==0": false
+            }
+        },
+        "data_received": {
+            "count": 220049,
+            "rate": 7334.488419882351
+        },
+        "iteration_duration": {
+            "p(90)": 1.336411,
+            "p(95)": 1.573626,
+            "avg": 1.1286480879413696,
+            "min": 0.635938,
+            "med": 1.085553,
+            "max": 6.229426
+        },
+        "vus": {
+            "value": 0,
+            "min": 0,
+            "max": 1
+        },
+        "grpc_req_duration": {
+            "med": 0.766654,
+            "max": 5.817745,
+            "p(90)": 0.919542,
+            "p(95)": 1.089048,
+            "avg": 0.7997973044636905,
+            "min": 0.466571
+        },
+        "iterations": {
+            "count": 1501,
+            "rate": 50.030071112540426
+        },
+        "checks": {
+            "passes": 3002,
+            "fails": 0,
+            "thresholds": {
+                "rate==1": false
+            },
+            "value": 1
+        },
+        "data_sent": {
+            "count": 158730,
+            "rate": 5290.655021781174
+        },
+        "vus_max": {
+            "value": 16,
+            "min": 16,
+            "max": 16
+        }
+    }
+}

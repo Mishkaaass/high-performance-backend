@@ -1,6 +1,18 @@
 # Release checklist — engineering candidate
 
-The initial kit is not a published GitHub repository and is not a stable release. Offline root Go code has been tested; real database/cache/gRPC, module resolution, Docker builds, security scans, k6 and browser acceptance need independent verification. The authoring container has no Docker and outbound module downloads failed. Browser navigation was blocked by administrator policy; no fabricated screenshot is included.
+The private candidate exists at `Mishkaaass/high-performance-backend`; it is not a stable release. On 24 December 2026, all four checks passed at PR #1 head `c47e29c00570ad7fb0a704ebe40825e43b786a0a` ([run 51544543113](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113)). Local Linux amd64 runtime, 5,400-request fixed-rate comparison and CPU profiling were also reported successful. See [evidence provenance](../evidence/README.md).
+
+The original authoring environment could not run Docker or browser acceptance; the later local and hosted environments supplied the missing runtime verification. The repository remains private; at this review GitHub returned HTTP 403 for repository rulesets because the current account plan does not support that feature for this private repository. No publication, paid upgrade, protection bypass or stable tag is authorized by the passing checks alone.
+
+The combined guided-workshop candidate (PR #2 head `73b4e63bd75a511430ac60009753529f340fd0cd`) subsequently passed all four checks in [run 51551373183](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51551373183). Its browser captures and selected raw runtime receipts were downloaded and reviewed; see [retained evidence](../evidence/hosted-51551373183/README.md). The main branch remains unprotected and unchanged. Publication and final exact-main verification are still required.
+
+The subsequent media-only candidate at `4a28cb4d8d434a82ff116c5694f35bce2f73bc3e` also passed all four gates ([run 51566734699](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51566734699)). The next revision adds an independent release-evidence step; its new outputs must be verified, not inferred from this earlier green run.
+
+## Release evidence contract
+
+After the existing runtime, security, browser, k6, cache-outage and profile checks succeed, the hosted integration job generates a CycloneDX SBOM for each exact local image ID (backend, PostgreSQL and Redis). It verifies the passing image-scan receipt and checks that the running containers still use those images before and after collection. A separate report retains detected vulnerabilities at all severities, including unfixed HIGH findings, and detected license fields, without exporting raw image configuration or runtime environment variables. The original critical and fixable-high blocking scans remain unchanged.
+
+The `perflab-release-evidence` artifact contains three SBOMs, three filtered review inventories and a receipt with the actual checkout SHA/tree, PR base/head when applicable, workflow run/attempt, image configuration IDs, tool versions and SHA-256 hashes. For pull requests, the receipt identifies the GitHub synthetic merge checkout rather than pretending to test an unrelated source tree. See [Trivy SBOM documentation](https://trivy.dev/docs/latest/supply-chain/sbom/). Review the artifact and all unfixed HIGH and license findings before release. No images are published. The receipt is unsigned and is not a SLSA attestation or a registry manifest digest; signed provenance for any later published image must refer to that published digest.
 
 ## First private candidate
 
@@ -17,8 +29,8 @@ The initial kit is not a published GitHub repository and is not a stable release
 
 ## Known open items
 
-- First full-stack compilation, checksum resolution and real PostgreSQL/Redis/gRPC acceptance on Linux amd64.
-- Current vulnerability and image scans; Redis official digest locking; verify transitive licenses and SBOM/provenance for release artifacts.
-- Real k6 fixed-rate results and profiling under workload, longer-run repeated measurement and resource evidence.
-- Actual browser desktop/mobile acceptance and screenshots; verify documented macOS/Windows paths on authorized machines.
+- Establish strict required-status branch protection without bypass; land the reviewed changes and verify the exact main revision. The private account-plan restriction is still open.
+- The guided-workshop artifact has been reviewed; retain current vulnerability scans and review transitive licenses. Review the new exact-image SBOMs and unsigned acceptance receipt; attach verified evidence to any release artifacts. Signed provenance for published images, if any, remains separate. Redis is now pinned to the observed base digest.
+- Extend the short fixed-rate and CPU profiling experiments to longer repeated runs, controlled cold/warm state and whole-stack resource evidence.
+- Actual Linux Chromium desktop/mobile screenshots have been inspected. Verify documented macOS/Windows paths on authorized machines.
 - Production-grade authentication, TLS, high availability, durable mutable inventory, distributed admission and capacity planning are outside this local lab's scope.

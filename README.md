@@ -25,6 +25,26 @@
 
 ---
 
+## See the workshop in action
+
+<div align="center">
+  <img src="docs/media/workshop-preview.gif" width="880" alt="Actual completed PerfLab browser experiments: fair comparison, repeated hot key and capacity exploration" />
+</div>
+
+<p align="center"><sub>Three actual Chromium captures from the accepted Linux reference run. Cropped screenshot montage, not a live recording. No measured figures were altered.</sub></p>
+
+| Local fixed-rate reference | Result |
+|---|---:|
+| Correct responses | 5,400 / 5,400 |
+| P95 scan-to-cached latency ratio | 27.2x |
+| Store reads avoided vs indexed | 94.22% |
+
+At 100 offered requests/s with eight clients. The latency ratio is not a peak-throughput multiplier; the cache-hit rate depends on the workload.
+
+[Full desktop capture](docs/media/captures/overview.png) · [One quote, four responses](docs/media/quote-trace-detail.png) · [Mobile capture](docs/media/captures/mobile.png) · [Hosted evidence and provenance](evidence/hosted-51551373183/README.md)
+
+---
+
 ## What problem does it solve?
 
 Imagine an inventory and pricing service for a growing marketplace. Thousands of requests repeatedly read popular products. A full scan wastes work, database connections become scarce, cache misses arrive together and indiscriminately accepting more concurrent requests increases tail latency.
@@ -37,7 +57,7 @@ PerfLab implements one **read-only catalog quote contract** over 100,000 determi
 | Indexed | Exact normalized SKU and primary-key index | Direct map lookup |
 | Cached | Redis cache-aside, TTL, coalesced misses, indexed fallback | Bounded in-memory cache |
 
-**Scope:** synthetic immutable catalog, no purchases, payments, customer records, cloud deployment or public exposure. The offline path runs without Docker and does **not** emulate PostgreSQL/Redis. The full-stack candidate uses actual PostgreSQL, Redis and protobuf gRPC. Those integration components have not yet been executed in the authoring environment. See [release status](docs/RELEASE.md).
+**Scope:** synthetic immutable catalog, no purchases, payments, customer records, cloud deployment or public exposure. The offline path runs without Docker and does **not** emulate PostgreSQL/Redis. The full-stack candidate uses actual PostgreSQL, Redis and protobuf gRPC. The full stack has passed local Linux amd64 verification and hosted acceptance on the reviewed code revision listed below. See [release status](docs/RELEASE.md).
 
 ## Quick start
 
@@ -105,6 +125,17 @@ The same launcher can be used with `python3` in Ubuntu WSL 2 when Docker Desktop
 
 </details>
 
+### Docker address pool exhausted (Linux)
+
+If Docker reports that all predefined address pools have been subnetted, choose two small, approved, unused private IPv4 networks. Example only (do not reuse these addresses blindly):
+
+```bash
+python3 scripts/lab.py network --edge-subnet 192.168.112.0/28 --storage-subnet 192.168.112.16/28
+python3 scripts/lab.py start
+```
+
+The launcher checks existing Docker allocations and local IPv4 route tables before saving a restricted IPAM-only override under the ignored `.lab/` directory. It refuses existing lab containers/networks and overlapping ranges. The storage network remains internal; published ports remain loopback-only. Default startup still uses Docker's automatic pools. This is not a corporate network discovery tool: obtain approval for addresses reachable through VPNs or upstream routers, and recheck when moving the lab. No existing network, daemon configuration, VPN, Wi-Fi or volume is removed or reconfigured. Use `up` instead of `start` if candidate images have not already been built.
+
 ### Explore, stop and resume
 
 ```bash
@@ -128,7 +159,7 @@ A failed scan blocks this path. The default `up` is a development candidate run,
 
 ## The operator workshop
 
-The browser's **Run comparison** button runs a real, bounded HTTP workload. Choose a request count and concurrent client count, inspect p50/p95/p99, successful throughput, rejected requests, store reads and cache activity. It does not contact any external target. The displayed backend label identifies whether you're operating the real stack or the offline mode.
+The browser's **Run comparison** button runs a real, bounded HTTP workload. Choose a request count and concurrent client count, inspect p50/p95/p99, successful throughput, rejected requests, store reads and cache activity. It does not contact any external target. The displayed backend label identifies whether you're operating the real stack or the offline mode. Select **Fair comparison**, **Repeated hot key** or **Capacity exploration**. Per-measurement server counters exclude this run's warm-up and are withheld when request/outcome counts do not reconcile. **Inspect one quote** displays actual server response sources for the same SKU. Browser operations are read-only and closed-loop; cache outage and fixed-rate tests remain explicit terminal exercises.
 
 | Experiment | What to predict | What proves it |
 |---|---|---|
@@ -174,6 +205,31 @@ flowchart LR
 
 ## Measured evidence
 
+### PostgreSQL + Redis — fixed offered rate
+
+**Local Linux amd64 reference, 24 December 2026.** 100,000 products; 600 requests per path per round, 3 rounds with rotated mode order, 8 clients, 100 offered requests/s, Go 1.26.8 load generator, 8 visible logical CPUs. Latency and goodput values are medians of per-round values (not pooled quantiles). Counts sum across rounds.
+
+| Path | p50 | p95 | p99 | Successful req/s | Successful / offered | Store reads | Cache hits |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline | 19.052 ms | 30.481 ms | 35.088 ms | 99.892 | 1,800 / 1,800 | 1,800 | 0 |
+| Indexed | 0.880 ms | 1.204 ms | 1.324 ms | 100.133 | 1,800 / 1,800 | 1,800 | 0 |
+| Cached | 0.808 ms | 1.121 ms | 1.308 ms | 100.134 | 1,800 / 1,800 | 104 | 1,696 |
+
+**27.2x lower p95 than the scan baseline · 94.22% fewer store reads than indexed · 5,400 / 5,400 correct responses, zero drops.** The indexed path alone reduced p95 by a factor of 25.3. The cache had 104 misses in round one and zero in rounds two and three: repeated deterministic hot keys were already warm, so the hit rate is workload-specific. In round one, cached p95 (1.759 ms) was higher than indexed p95 (1.204 ms). A cache does not always win.
+
+This is a short controlled, same-host latency comparison, not a peak throughput result, capacity rating, SLA or cloud benchmark. Raw numeric values reproduced from the operator's pasted JSON: [full-stack report](evidence/full-stack-http-fixed-rate-2026-12-24.json). [CPU profile comparison and limitations](evidence/full-stack-cpu-profile-2026-12-24.md).
+
+### Hosted acceptance
+
+[GitHub Actions run 51544543113](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113) passed all four gates at `c47e29c00570ad7fb0a704ebe40825e43b786a0a`, including actual PostgreSQL/Redis/gRPC, image and dependency security scans, desktop/mobile Chromium acceptance, k6 fixed-rate contracts, Redis outage recovery and CPU profile capture. [Measured evidence artifact](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113/artifacts/17751523846) (limited retention; repository access required). This is evidence for that exact code revision, not a substitute for reviewing and testing later revisions.
+
+
+### Guided workshop acceptance (PR #2)
+
+[Run 51551373183](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51551373183) passed all four gates at `73b4e63bd75a511430ac60009753529f340fd0cd`. Its actual downloaded reports and screenshots were inspected. The retained evidence includes 3,600 successful Go benchmark requests with zero drops, 6,003 k6 iterations with zero dropped iterations and failed checks, the real SQL plans and the Chromium workshop captures. See the [retained hosted reports](evidence/hosted-51551373183/README.md). The hosted closed-loop and laptop fixed-rate results measure different conditions; do not combine them.
+
+### Earlier offline reference (memory only)
+
 **Actual authoring-environment results, explicitly memory mode only.** This is not PostgreSQL, Redis, a production capacity rating or proof of cloud performance. Three short closed-loop rounds, 600 offered requests per mode per round, 8 clients, 5 visible CPUs, Go 1.23.2. Server configured with an intentionally high rate budget for the benchmark; order rotated between rounds. These are medians of per-round metrics, not percentiles pooled across all samples.
 
 | Path | Median of round p95 | Median successful req/s | Successful / offered | Store reads |
@@ -192,7 +248,7 @@ With one local backend running, open a second terminal. Use an independent load-
 go run ./cmd/bench -n 600 -workers 8 -rps 200 -repeats 3
 ```
 
-The CLI rotates mode order, verifies every business response, records p50/p95/p99 of successful calls, successful throughput, dropped offers and server-counter deltas. Default exits nonzero if any offered request fails or is dropped. Use `-allow-errors` only for an explicitly designed overload experiment; reports still retain all failures. Use `-out NEW_FILE.json` to retain evidence without overwriting a prior result.
+The CLI rotates mode order, verifies every business response, records p50/p95/p99 of successful calls, successful throughput, dropped offers and server-counter deltas. Scheduler and capacity drops are reported separately; a bounded dispatch reservation includes waiting for worker scheduling in successful latency and never admits more jobs than the selected client count. Default exits nonzero if any offered request fails or is dropped. Use `-allow-errors` only for an explicitly designed overload experiment; reports still retain all failures. Use `-out NEW_FILE.json` to retain evidence without overwriting a prior result.
 
 To explore a closed-loop maximum under this client count, use `-rps 0`. Do not compare a closed-loop peak with a fixed-arrival-rate result as though they measure the same thing. A stable capacity claim requires longer, repeated runs, identical conditions and real runtime evidence.
 
@@ -228,7 +284,9 @@ The launcher saves profiles to new `.lab/*.pprof` files. Use `go tool pprof -top
 
 ## Verification and release policy
 
-The repository is a **private-release candidate kit** until the real integration, browser, dependency-lock and image security gates pass on the exact revision. The root Go tests and real loopback memory measurements ran during authoring. Networked module resolution, Docker runtime, gRPC/Redis/PostgreSQL acceptance, k6 and visual browser acceptance are not yet verified. Do not rewrite this status as production-ready until the evidence exists.
+The latest media-only candidate also passed all four checks ([run 51566734699](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51566734699)). The release-evidence workflow now includes CycloneDX inventories for all three exact local runtime images and an unsigned checkout/image receipt, after the existing security and behavior gates. Its new artifacts require review on the new revision. See [release evidence contract](docs/RELEASE.md#release-evidence-contract); no registry publication or signed attestation is implied.
+
+The repository remains a **private engineering candidate**. All four hosted checks passed on the exact code revision linked above; the operator also reproduced real-stack correctness and performance locally. Protection, final publication review, cross-platform verification and stable-release evidence remain open. This local workshop is not production-ready infrastructure.
 
 ```bash
 go test -race -shuffle=on -count=3 ./...
@@ -236,13 +294,13 @@ go vet ./...
 python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
-The checked-in GitHub Actions workflow runs formatting, race/contract tests, Go checksum and vulnerability checks, secret/configuration scans, exact-image scans, real-stack integration, a correctness benchmark, browser acceptance, real k6 HTTP/gRPC scenarios, a cache outage drill and profiling. The candidate's dependency lock must be generated and reviewed first:
+The checked-in GitHub Actions workflow runs formatting, race/contract tests, Go checksum and vulnerability checks, secret/configuration scans, exact-image scans, real-stack integration, a correctness benchmark, browser acceptance, real k6 HTTP/gRPC scenarios, a cache outage drill and profiling. The reviewed dependency lock is now checked in. For an independent lock review:
 
 ```bash
 python3 scripts/lab.py lock
 ```
 
-Review `.lab/locks-*/go.mod` and `go.sum`. For a new checkout, explicitly adopt the first resolved checksum lock with `python3 scripts/lab.py lock --accept-lock`. This never replaces an existing `go.sum`. Candidate package/registry versions were selected from published releases; Redis's base digest still requires independent resolution and locking before a stable release.
+Review `.lab/locks-*/go.mod` and `go.sum`. For a new checkout, explicitly adopt the first resolved checksum lock with `python3 scripts/lab.py lock --accept-lock`. This never replaces an existing `go.sum`. Candidate package/registry versions were selected from published releases; the Redis base is pinned to the digest observed in the local Linux build. The exact runtime images passed the referenced Linux hosted scan; new builds and other architectures still require acceptance.
 
 [Release checklist and protected-branch gates](docs/RELEASE.md) · [Security policy](docs/SECURITY.md) · [Evidence limitations](evidence/README.md)
 
