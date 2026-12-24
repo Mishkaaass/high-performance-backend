@@ -2,17 +2,17 @@
 
 ## 1. Start with the contract
 
-Open the UI. Run the smallest comparison with 1 client, then increase to 8. Predict whether indexed lookup reduces latency. Compare all three paths. Inspect counts; a faster incorrect response does not count.
+Open the UI. First select **Inspect one quote** to examine four real replies for one SKU, including a repeated cached lookup. Choose **Fair comparison**. Run the smallest comparison with 1 client, then increase to 8. Predict whether indexed lookup reduces latency. Compare all three paths. Inspect counts; a faster incorrect response does not count.
 
 In the full stack, run `python3 scripts/lab.py explain`. Inspect the actual JSON file, especially Node Type, Actual Rows, Shared Hit Blocks, Shared Read Blocks, Planning Time and Execution Time. A fast plan with warm buffers is not an I/O benchmark. PostgreSQL's buffer cache and Redis are distinct layers.
 
 ## 2. Measure cache reuse
 
-Run the same workload twice within the 120-second TTL. Compare cache hits, misses and DB reads. Use the CLI report's per-run counter deltas; the UI counters are lifetime totals and include warm-up. Don't assume a lower p95 if cache serialization and network RTT outweigh an already-fast query. The dataset is immutable and cache entries use a versioned namespace; writes would require a separate invalidation and consistency design.
+Run the same workload twice within the 120-second TTL. Compare cache hits, misses and DB reads. Choose **Repeated hot key** for a one-SKU workload. The new measurement-window table excludes this run's warm-up when request/outcome deltas reconcile; the separate live counters are lifetime totals. Other clients can still contaminate the window. Use a quiet lab and retain CLI reports. Don't assume a lower p95 if cache serialization and network RTT outweigh an already-fast query. The dataset is immutable and cache entries use a versioned namespace; writes would require a separate invalidation and consistency design.
 
 ## 3. Examine overload
 
-In native mode stop your own demo and start `go run ./cmd/demo -rate 40 -burst 10`. Use a small browser run with 8 clients. Observe 429 and 503 if present. These mean different things: token budget vs capacity. For a fixed offered rate use the CLI with `-rps 100 -workers 8 -allow-errors`; warm-up itself must succeed, so if the CLI refuses a low-rate warmup, use the browser or start with a larger burst. Do not treat an overloaded run as a successful performance claim. Increase capacity one change at a time.
+Choose **Capacity exploration** for a bounded 32-client closed-loop experiment. Rejections are not guaranteed on every host. For a visible rate-budget drill, in native mode stop your own demo and start `go run ./cmd/demo -rate 40 -burst 10`. Use a small browser run with 8 clients. Observe 429 and 503 if present. These mean different things: token budget vs capacity. For a fixed offered rate use the CLI with `-rps 100 -workers 8 -allow-errors`; warm-up itself must succeed, so if the CLI refuses a low-rate warmup, use the browser or start with a larger burst. Do not treat an overloaded run as a successful performance claim. Increase capacity one change at a time.
 
 ## 4. Cold-key coalescing
 

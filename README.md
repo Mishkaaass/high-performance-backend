@@ -139,7 +139,7 @@ A failed scan blocks this path. The default `up` is a development candidate run,
 
 ## The operator workshop
 
-The browser's **Run comparison** button runs a real, bounded HTTP workload. Choose a request count and concurrent client count, inspect p50/p95/p99, successful throughput, rejected requests, store reads and cache activity. It does not contact any external target. The displayed backend label identifies whether you're operating the real stack or the offline mode.
+The browser's **Run comparison** button runs a real, bounded HTTP workload. Choose a request count and concurrent client count, inspect p50/p95/p99, successful throughput, rejected requests, store reads and cache activity. It does not contact any external target. The displayed backend label identifies whether you're operating the real stack or the offline mode. Select **Fair comparison**, **Repeated hot key** or **Capacity exploration**. Per-measurement server counters exclude this run's warm-up and are withheld when request/outcome counts do not reconcile. **Inspect one quote** displays actual server response sources for the same SKU. Browser operations are read-only and closed-loop; cache outage and fixed-rate tests remain explicit terminal exercises.
 
 | Experiment | What to predict | What proves it |
 |---|---|---|
