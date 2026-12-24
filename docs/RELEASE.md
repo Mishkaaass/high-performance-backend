@@ -4,6 +4,8 @@ The private candidate exists at `Mishkaaass/high-performance-backend`; it is not
 
 The original authoring environment could not run Docker or browser acceptance; the later local and hosted environments supplied the missing runtime verification. The repository remains private; at this review GitHub returned HTTP 403 for repository rulesets because the current account plan does not support that feature for this private repository. No publication, paid upgrade, protection bypass or stable tag is authorized by the passing checks alone.
 
+The combined guided-workshop candidate (PR #2 head `73b4e63bd75a511430ac60009753529f340fd0cd`) subsequently passed all four checks in [run 51551373183](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51551373183). Its browser captures and selected raw runtime receipts were downloaded and reviewed; see [retained evidence](../evidence/hosted-51551373183/README.md). The main branch remains unprotected and unchanged. Publication and final exact-main verification are still required.
+
 ## First private candidate
 
 1. Review this source and run the offline tests. Run `python3 scripts/lab.py lock` to resolve the actual Go graph in an approved Docker environment. Inspect the resolved manifest and checksums. `lock --accept-lock` adopts the first lock only; no existing checksum lock is overwritten. Verify official image digests for the chosen architecture and pin the Redis base before stable release. Go and PostgreSQL base digests were reused from independently verified portfolio builds, but this new composition needs fresh acceptance. Do not infer current vulnerability status from old runs.
@@ -20,7 +22,7 @@ The original authoring environment could not run Docker or browser acceptance; t
 ## Known open items
 
 - Establish strict required-status branch protection without bypass; land the reviewed changes and verify the exact main revision. The private account-plan restriction is still open.
-- Independently review the hosted evidence artifact, current vulnerability scans and transitive licenses; attach verified SBOM/provenance to any release artifacts. Redis is now pinned to the observed base digest.
+- The guided-workshop artifact has been reviewed; retain current vulnerability scans and review transitive licenses. Attach verified SBOM/provenance to any release artifacts. Redis is now pinned to the observed base digest.
 - Extend the short fixed-rate and CPU profiling experiments to longer repeated runs, controlled cold/warm state and whole-stack resource evidence.
-- Inspect actual desktop/mobile screenshots and verify documented macOS/Windows paths on authorized machines.
+- Actual Linux Chromium desktop/mobile screenshots have been inspected. Verify documented macOS/Windows paths on authorized machines.
 - Production-grade authentication, TLS, high availability, durable mutable inventory, distributed admission and capacity planning are outside this local lab's scope.

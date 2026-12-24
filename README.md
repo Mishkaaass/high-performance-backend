@@ -25,6 +25,26 @@
 
 ---
 
+## See the workshop in action
+
+<div align="center">
+  <img src="docs/media/workshop-preview.gif" width="880" alt="Actual completed PerfLab browser experiments: fair comparison, repeated hot key and capacity exploration" />
+</div>
+
+<p align="center"><sub>Three actual Chromium captures from the accepted Linux reference run. Cropped screenshot montage, not a live recording. No measured figures were altered.</sub></p>
+
+| Local fixed-rate reference | Result |
+|---|---:|
+| Correct responses | 5,400 / 5,400 |
+| P95 scan-to-cached latency ratio | 27.2x |
+| Store reads avoided vs indexed | 94.22% |
+
+At 100 offered requests/s with eight clients. The latency ratio is not a peak-throughput multiplier; the cache-hit rate depends on the workload.
+
+[Full desktop capture](docs/media/captures/overview.png) · [One quote, four responses](docs/media/quote-trace-detail.png) · [Mobile capture](docs/media/captures/mobile.png) · [Hosted evidence and provenance](evidence/hosted-51551373183/README.md)
+
+---
+
 ## What problem does it solve?
 
 Imagine an inventory and pricing service for a growing marketplace. Thousands of requests repeatedly read popular products. A full scan wastes work, database connections become scarce, cache misses arrive together and indiscriminately accepting more concurrent requests increases tail latency.
@@ -202,6 +222,11 @@ This is a short controlled, same-host latency comparison, not a peak throughput 
 ### Hosted acceptance
 
 [GitHub Actions run 51544543113](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113) passed all four gates at `c47e29c00570ad7fb0a704ebe40825e43b786a0a`, including actual PostgreSQL/Redis/gRPC, image and dependency security scans, desktop/mobile Chromium acceptance, k6 fixed-rate contracts, Redis outage recovery and CPU profile capture. [Measured evidence artifact](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113/artifacts/17751523846) (limited retention; repository access required). This is evidence for that exact code revision, not a substitute for reviewing and testing later revisions.
+
+
+### Guided workshop acceptance (PR #2)
+
+[Run 51551373183](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51551373183) passed all four gates at `73b4e63bd75a511430ac60009753529f340fd0cd`. Its actual downloaded reports and screenshots were inspected. The retained evidence includes 3,600 successful Go benchmark requests with zero drops, 6,003 k6 iterations with zero dropped iterations and failed checks, the real SQL plans and the Chromium workshop captures. See the [retained hosted reports](evidence/hosted-51551373183/README.md). The hosted closed-loop and laptop fixed-rate results measure different conditions; do not combine them.
 
 ### Earlier offline reference (memory only)
 

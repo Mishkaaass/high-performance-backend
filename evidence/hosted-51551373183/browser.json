@@ -1,0 +1,11 @@
+{
+  "backend": "PostgreSQL + Redis",
+  "browser": "158.0.8127.88",
+  "rows": [
+    "baseline\t360 / 360\t129.70 ms\t177.80 ms\t205.00 ms\t60.73\t0 / 0 / 0",
+    "indexed\t360 / 360\t16.90 ms\t24.70 ms\t28.20 ms\t463.80\t0 / 0 / 0",
+    "cached\t360 / 360\t15.90 ms\t27.30 ms\t32.30 ms\t473.06\t0 / 0 / 0"
+  ],
+  "page_errors": [],
+  "mobile_width": 390
+}

@@ -17,3 +17,7 @@ Browser automation navigation was blocked by the environment's administrator pol
 - [Hosted run](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113) and [measured artifact](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51544543113/artifacts/17751523846): four successful checks at exact code revision `c47e29c00570ad7fb0a704ebe40825e43b786a0a`. Artifact metadata verified; individual artifact contents have not been independently downloaded or visually inspected.
 
 Do not pool memory-only and full-stack measurements or infer production capacity. Read [release gates](../docs/RELEASE.md).
+
+## Guided workshop reference
+
+The later [hosted run 51551373183](hosted-51551373183/README.md) was downloaded and its selected numeric reports and screenshots were independently inspected. The permanent screenshot montage and raw captures are under `docs/media/`. This evidence refers to the exact PR #2 source head, not an untested subsequent revision.
