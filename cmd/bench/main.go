@@ -88,6 +88,7 @@ func diff(a, b uint64) uint64 {
 	}
 	return b - a
 }
+
 // A reserved slot represents one client, including work handed off but not
 // yet scheduled by Go. The mailbox cannot add capacity beyond the client limit.
 // This avoids dropping the first offer merely because a worker is not yet
