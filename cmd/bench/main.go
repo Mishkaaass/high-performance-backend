@@ -24,6 +24,7 @@ type result struct {
 	Mode                                                       catalog.Mode `json:"mode"`
 	Round                                                      int          `json:"round"`
 	Offered, Success, RateLimited, Busy, Other, Dropped        int
+	SchedulerDropped, CapacityDropped                          int
 	ElapsedSeconds, SuccessfulRPS                              float64
 	P50MS, P95MS, P99MS                                        *float64
 	StoreReads, CacheHits, CacheMisses, CacheErrors, Coalesced uint64
@@ -87,6 +88,37 @@ func diff(a, b uint64) uint64 {
 	}
 	return b - a
 }
+// A reserved slot represents one client, including work handed off but not
+// yet scheduled by Go. The mailbox cannot add capacity beyond the client limit.
+// This avoids dropping the first offer merely because a worker is not yet
+// parked on an unbuffered channel.
+type job struct {
+	id         int
+	dispatched time.Time
+}
+type dispatcher struct {
+	jobs  chan job
+	slots chan struct{}
+}
+
+func newDispatcher(workers int) *dispatcher {
+	return &dispatcher{jobs: make(chan job, workers), slots: make(chan struct{}, workers)}
+}
+func (d *dispatcher) submit(id int, fixedRate bool) bool {
+	if fixedRate {
+		select {
+		case d.slots <- struct{}{}:
+		default:
+			return false
+		}
+	} else {
+		d.slots <- struct{}{}
+	}
+	d.jobs <- job{id: id, dispatched: time.Now()}
+	return true
+}
+func (d *dispatcher) complete() { <-d.slots }
+
 func measure(c *http.Client, m catalog.Mode, round, n, workers, rps int) (result, error) {
 	for i := 0; i < 80; i++ {
 		if r := request(c, m, i); r.code != 200 {
@@ -99,20 +131,26 @@ func measure(c *http.Client, m catalog.Mode, round, n, workers, rps int) (result
 	if e != nil {
 		return result{}, e
 	}
-	jobs := make(chan int)
+	dispatch := newDispatcher(workers)
 	samples := make(chan sample, n)
 	var wg sync.WaitGroup
 	for i := 0; i < workers; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for j := range jobs {
-				samples <- request(c, m, j)
+			for j := range dispatch.jobs {
+				s := request(c, m, j.id)
+				if s.code == 200 {
+					// Include dispatch/scheduling overhead, not just HTTP time.
+					s.ms = float64(time.Since(j.dispatched)) / float64(time.Millisecond)
+				}
+				samples <- s
+				dispatch.complete()
 			}
 		}()
 	}
 	start := time.Now()
-	dropped := 0
+	schedulerDropped, capacityDropped := 0, 0
 	for i := 0; i < n; i++ {
 		if rps > 0 {
 			due := start.Add(time.Duration(i) * time.Second / time.Duration(rps))
@@ -120,23 +158,21 @@ func measure(c *http.Client, m catalog.Mode, round, n, workers, rps int) (result
 				time.Sleep(delay)
 			}
 			if time.Since(due) > time.Second/time.Duration(rps) {
-				dropped++
+				schedulerDropped++
 				continue
 			}
-			select {
-			case jobs <- i:
-			default:
-				dropped++
+			if !dispatch.submit(i, true) {
+				capacityDropped++
 			}
 		} else {
-			jobs <- i
+			dispatch.submit(i, false)
 		}
 	}
-	close(jobs)
+	close(dispatch.jobs)
 	wg.Wait()
 	close(samples)
 	elapsed := time.Since(start).Seconds()
-	r := result{Mode: m, Round: round, Offered: n, Dropped: dropped, ElapsedSeconds: elapsed}
+	r := result{Mode: m, Round: round, Offered: n, Dropped: schedulerDropped + capacityDropped, SchedulerDropped: schedulerDropped, CapacityDropped: capacityDropped, ElapsedSeconds: elapsed}
 	times := make([]float64, 0, n)
 	for s := range samples {
 		switch s.code {
@@ -217,7 +253,7 @@ func run() error {
 				return e
 			}
 			rep.Results = append(rep.Results, r)
-			fmt.Fprintf(os.Stderr, "round %d %s: %d/%d success; %.1f successful req/s; %d dropped\n", round+1, m, r.Success, r.Offered, r.SuccessfulRPS, r.Dropped)
+			fmt.Fprintf(os.Stderr, "round %d %s: %d/%d success; %.1f successful req/s; %d dropped (scheduler=%d, capacity=%d)\n", round+1, m, r.Success, r.Offered, r.SuccessfulRPS, r.Dropped, r.SchedulerDropped, r.CapacityDropped)
 			bad = bad || r.Success != r.Offered
 		}
 	}

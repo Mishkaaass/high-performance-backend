@@ -13,6 +13,7 @@ catalog/metrics.go
 catalog/service.go
 catalog/service_test.go
 catalog/workload.go
+cmd/bench/dispatch_test.go
 cmd/bench/main.go
 cmd/demo/main.go
 compose.yaml

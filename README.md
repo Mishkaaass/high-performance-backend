@@ -203,7 +203,7 @@ With one local backend running, open a second terminal. Use an independent load-
 go run ./cmd/bench -n 600 -workers 8 -rps 200 -repeats 3
 ```
 
-The CLI rotates mode order, verifies every business response, records p50/p95/p99 of successful calls, successful throughput, dropped offers and server-counter deltas. Default exits nonzero if any offered request fails or is dropped. Use `-allow-errors` only for an explicitly designed overload experiment; reports still retain all failures. Use `-out NEW_FILE.json` to retain evidence without overwriting a prior result.
+The CLI rotates mode order, verifies every business response, records p50/p95/p99 of successful calls, successful throughput, dropped offers and server-counter deltas. Scheduler and capacity drops are reported separately; a bounded dispatch reservation includes waiting for worker scheduling in successful latency and never admits more jobs than the selected client count. Default exits nonzero if any offered request fails or is dropped. Use `-allow-errors` only for an explicitly designed overload experiment; reports still retain all failures. Use `-out NEW_FILE.json` to retain evidence without overwriting a prior result.
 
 To explore a closed-loop maximum under this client count, use `-rps 0`. Do not compare a closed-loop peak with a fixed-arrival-rate result as though they measure the same thing. A stable capacity claim requires longer, repeated runs, identical conditions and real runtime evidence.
 
