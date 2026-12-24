@@ -21,3 +21,7 @@ Do not pool memory-only and full-stack measurements or infer production capacity
 ## Guided workshop reference
 
 The later [hosted run 51551373183](hosted-51551373183/README.md) was downloaded and its selected numeric reports and screenshots were independently inspected. The permanent screenshot montage and raw captures are under `docs/media/`. This evidence refers to the exact PR #2 source head, not an untested subsequent revision.
+
+## Protected main acceptance
+
+[Run 51579937692](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51579937692) passed all four gates after the public protected merge, on main `88572f786b365572a6a6558a67c137b6706127e5`. The [exact-main release-evidence artifact](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51579937692/artifacts/17766995032) was downloaded; its ZIP and all six report hashes were checked, and the receipt identifies that main revision. See [review and limitations](../docs/RELEASE.md#reviewed-main-evidence). Subsequent commits require their own acceptance.

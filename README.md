@@ -15,9 +15,9 @@
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-14775F?style=flat-square)](LICENSE)
-![Status](https://img.shields.io/badge/Status-Engineering%20candidate-D97706?style=flat-square)
+[![Performance verification](https://github.com/Mishkaaass/high-performance-backend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mishkaaass/high-performance-backend/actions/workflows/ci.yml)
 
-[Quick start](#quick-start) · [Workshop](#the-operator-workshop) · [Measured evidence](#measured-evidence) · [Architecture](#architecture) · [Release gates](docs/RELEASE.md)
+[Quick start](#quick-start) · [Workshop](#the-operator-workshop) · [Measured evidence](#measured-evidence) · [Architecture](#architecture) · [Releases](https://github.com/Mishkaaass/high-performance-backend/releases) · [Release gates](docs/RELEASE.md)
 
 *Developed by Moshe Bogo*
 
@@ -84,7 +84,7 @@ The command uses only Go's standard library and the repository's embedded UI. It
 </details>
 
 <details>
-<summary><strong>Linux — full PostgreSQL / Redis / gRPC candidate</strong></summary>
+<summary><strong>Linux — full PostgreSQL / Redis / gRPC lab</strong></summary>
 
 Use a trusted local Docker installation already authorized for your account. No automatic `sudo`, global package install, firewall change, group change or Docker daemon reconfiguration is performed.
 
@@ -284,9 +284,9 @@ The launcher saves profiles to new `.lab/*.pprof` files. Use `go tool pprof -top
 
 ## Verification and release policy
 
-The latest media-only candidate also passed all four checks ([run 51566734699](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51566734699)). The release-evidence workflow now includes CycloneDX inventories for all three exact local runtime images and an unsigned checkout/image receipt, after the existing security and behavior gates. Its new artifacts require review on the new revision. See [release evidence contract](docs/RELEASE.md#release-evidence-contract); no registry publication or signed attestation is implied.
+The release-evidence workflow generates CycloneDX inventories for all three exact local runtime images and an unsigned checkout/image receipt after the security and behavior gates. See [release evidence contract](docs/RELEASE.md#release-evidence-contract); no registry publication or signed attestation is implied.
 
-The repository remains a **private engineering candidate**. All four hosted checks passed on the exact code revision linked above; the operator also reproduced real-stack correctness and performance locally. Protection, final publication review, cross-platform verification and stable-release evidence remain open. This local workshop is not production-ready infrastructure.
+The repository is a **public, protected engineering reference**. [Main run 51579937692](https://github.com/Mishkaaass/high-performance-backend/actions/runs/51579937692) passed all four gates at `88572f786b365572a6a6558a67c137b6706127e5` after the protected squash merge. The [active ruleset](https://github.com/Mishkaaass/high-performance-backend/rules/30421511) requires all four checks with a current base, squash pull requests, no force pushes or deletion, and no bypass actors. See [reviewed main evidence](docs/RELEASE.md#reviewed-main-evidence) and [source releases](https://github.com/Mishkaaass/high-performance-backend/releases). Linux/amd64 is the verified reference; macOS/Windows acceptance, signed image provenance and production deployment remain outside this release claim.
 
 ```bash
 go test -race -shuffle=on -count=3 ./...
